@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD WebUI + ControlNet 零基礎教學簡報</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #162033;
+      --card-2: #1e293b;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .progress-wrap {
+      height: 5px;
+      background: var(--card-2);
+      width: 100%;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 14.28%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.25s ease;
+    }
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 920px;
+      min-height: 500px;
+      max-height: 82vh;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2.2rem 2.5rem;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    .slide.active { display: flex; }
+    .kicker {
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+    h2 {
+      font-size: 1.65rem;
+      margin-bottom: 1rem;
+      line-height: 1.3;
+    }
+    .analogy {
+      background: rgba(56, 189, 248, 0.1);
+      border-left: 4px solid var(--accent);
+      padding: 0.8rem 1rem;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 1.1rem;
+      color: #e0f2fe;
+      font-size: 0.98rem;
+    }
+    ul {
+      list-style: none;
+      display: grid;
+      gap: 0.75rem;
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+    li {
+      padding-left: 1.35rem;
+      position: relative;
+    }
+    li::before {
+      content: "▸";
+      color: var(--accent-2);
+      position: absolute;
+      left: 0;
+      font-weight: bold;
+    }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .tag {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+    }
+    .footer-note {
+      margin-top: 1.2rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    nav {
+      height: 62px;
+      background: var(--card-2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.5rem;
+    }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.5rem 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    #pageInfo { color: var(--muted); font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="stage">
+    <!-- 1 -->
+    <section class="slide active">
+      <div>
+        <div class="kicker">01 / 入門總覽</div>
+        <h2>SD WebUI + ControlNet 到底在解決什麼？</h2>
+        <div class="analogy">白話比喻：只用文字生成像「口頭請畫師畫圖」，容易跑偏；加上 ControlNet 就像「先給草圖或骨架，再請畫師上色細化」。</div>
+        <ul>
+          <li><strong>SD WebUI</strong>：提供操作介面，管理底層模型（Checkpoint）、微調模型（LoRA）、取樣步數與局部修改工具。</li>
+          <li><strong>ControlNet</strong>：從參考圖抓出線條、深度或人體骨架，在生圖過程中約束構圖與動作。</li>
+          <li><strong>目標</strong>：讓畫面可控、可重現，並在有限硬體資源下穩定出圖。</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        <span>來源：sd-wiki 總覽</span>
+        <span>按 ← / → 或下方按鈕切換</span>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">02 / 畫風與語意</div>
+        <h2>Checkpoint、LoRA 與 Prompt 怎麼分工？</h2>
+        <div class="analogy">白話比喻：Checkpoint 是「畫室主廚的拿手菜系」，LoRA 是「特定調味包/角色配件」，Prompt 是「點餐單」。</div>
+        <ul>
+          <li><strong>Checkpoint</strong>：決定整體畫風與結構習慣（例如動漫或寫實），同一基底架構才能順利搭配。</li>
+          <li><strong>LoRA</strong>：在不動主廚底子的前提下，注入特定角色、服裝或風格；權重太高（超過 1.0）容易失真或死板。</li>
+          <li><strong>Prompt 與權重</strong>：用關鍵字描述畫面，搭配觸發詞與括號權重微調，但過度堆疊高權重容易產生雜訊。</li>
+        </ul>
+        <div class="tag-row">
+          <span class="tag">LoRA 常見 0.5 ~ 0.9</span>
+          <span class="tag">多 LoRA 並用建議降權重</span>
+        </div>
+      </div>
+      <div class="footer-note">
+        <span>來源：01-checkpoint-lora.md</span>
+        <span>第 2 / 7 頁</span>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">03 / 生成控制</div>
+        <h2>Sampler、Steps、CFG 與 Seed 的角色</h2>
+        <div class="analogy">白話比喻：生圖就像「把雜訊慢慢雕成清晰畫面」，這四個參數決定雕法、刀數、聽話程度與起點。</div>
+        <ul>
+          <li><strong>Sampling Method & Steps</strong>：決定去噪路線與迭代次數；一般 20 ~ 30 步已足夠，過高步數效益遞減。</li>
+          <li><strong>CFG Scale</strong>：決定有多聽從文字描述；常見 5.0 ~ 8.5，太高容易色彩炸裂、邊緣生硬。</li>
+          <li><strong>Seed</strong>：決定初始雜訊起點；調參數時先固定 Seed，才能看出每次修改的真實差異。</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        <span>來源：02-sampler-cfg-seed.md</span>
+        <span>第 3 / 7 頁</span>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">04 / ControlNet 核心</div>
+        <h2>控制力道與「何時介入、何時放手」</h2>
+        <div class="analogy">白話比喻：前期緊抓骨架不走樣，後期適度放手讓光影與材質自然呼吸。</div>
+        <ul>
+          <li><strong>Control Weight</strong>：控制參考條件的拉扯力道（常見 0.5 ~ 1.0）；太強會像描圖僵硬，太弱會跑圖。</li>
+          <li><strong>Starting / Ending Control Step</strong>：決定介入起止比例；Ending 設在 0.6 ~ 0.85 常能兼顧構圖與自然光影。</li>
+          <li><strong>Control Mode & Pixel Perfect</strong>：開啟 Pixel Perfect 對齊尺寸；依需求在「貼合條件」與「聽從 Prompt」間取捨。</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        <span>來源：03-controlnet-core.md</span>
+        <span>第 4 / 7 頁</span>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">05 / 預處理器選型</div>
+        <h2>線條、深度與骨架：該挑哪一種？</h2>
+        <div class="analogy">白話比喻：想保輪廓看線條、想保立體空間看深度與法線、想保動作看骨架。</div>
+        <ul>
+          <li><strong>線條/邊緣類</strong>：<code>Canny</code> 邊緣銳利但易抓雜訊；<code>Lineart</code> 適合線稿上色；<code>Scribble / SoftEdge</code> 較柔和；<code>MLSD</code> 適合建築直線。</li>
+          <li><strong>深度 / 法線類</strong>：<code>Depth</code> 鎖定前後景層次，<code>NormalMap</code> 強化表面立體朝向，適合維持空間感。</li>
+          <li><strong>姿態骨架類</strong>：<code>OpenPose / DWPose</code> 抓關節與動作，不綁定原圖背景與服裝。</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        <span>來源：04 ~ 06 預處理器節點</span>
+        <span>第 5 / 7 頁</span>
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">06 / 局部修改與放大</div>
+        <h2>畫壞局部或想放大怎麼辦？</h2>
+        <div class="analogy">白話比喻：手部或小細節出錯不必整張重抽，用遮罩局部重修；構圖定案後再用放大修復補細節。</div>
+        <ul>
+          <li><strong>Inpaint（局部重繪）</strong>：塗抹遮罩指定修改範圍；搭配 <code>Mask Blur</code> 柔化邊界，改小細節常用 <code>Only masked</code>。</li>
+          <li><strong>Hires.fix（高解析度修復）</strong>：先在較低解析度確認構圖，再放大並二次去噪補細節。</li>
+          <li><strong>Denoising strength</strong>：控制改動幅度；放大階段常見 0.35 ~ 0.6，太高容易改掉原本畫對的結構。</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        <span>來源：07-inpaint-hires.md</span>
+        <span>第 6 / 7 頁</span>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section class="slide">
+      <div>
+        <div class="kicker">07 / 低資源穩跑心法</div>
+        <h2>顯存有限時如何避免爆掉與卡頓？</h2>
+        <div class="analogy">白話比喻：先用小尺寸低成本試構圖，確認方向對了再加碼，比一次硬扛高負載更穩。</div>
+        <ul>
+          <li><strong>分階段出圖</strong>：先低解析度驗證 Prompt 與 ControlNet，再放大或局部修補，避免在廢稿上浪費算力。</li>
+          <li><strong>控制並行與批次</strong>：低顯存時 <code>Batch size</code> 維持 1、改用 <code>Batch count</code> 連續出圖，並限制並行 ControlNet 數量。</li>
+          <li><strong>啟動與注意力旗標</strong>：視硬體選用合適的注意力優化或低顯存模式（如 <code>--medvram</code> / <code>--lowvram</code>），出圖前先看預覽圖。</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        <span>來源：08-vram-performance.md</span>
+        <span>第 7 / 7 頁</span>
+      </div>
+    </section>
+  </div>
+
+  <nav>
+    <button id="prevBtn" onclick="go(-1)">上一頁</button>
+    <span id="pageInfo">1 / 7</span>
+    <button id="nextBtn" onclick="go(1)">下一頁</button>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const bar = document.getElementById("progressBar");
+    const info = document.getElementById("pageInfo");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    let idx = 0;
+
+    function render() {
+      slides.forEach((el, i) => el.classList.toggle("active", i === idx));
+      bar.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      info.textContent = `${idx + 1} / ${slides.length}`;
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === slides.length - 1;
+    }
+
+    function go(delta) {
+      idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+      render();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD WebUI + ControlNet LLM Wiki Viewer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162032;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+      --code-bg: #0b1120;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.1rem; color: var(--accent); }
+    .mode-switch { display: flex; gap: 0.5rem; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button:hover, button.active {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+    aside {
+      background: var(--panel-2);
+      border-right: 1px solid var(--border);
+      padding: 1rem;
+      overflow-y: auto;
+    }
+    .nav-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0.55rem 0.7rem;
+      border-radius: 6px;
+      margin-bottom: 0.25rem;
+      font-size: 0.9rem;
+    }
+    .nav-item:hover { background: var(--panel); color: var(--text); }
+    .nav-item.active { background: #0c4a6e; color: #e0f2fe; font-weight: 600; }
+    main {
+      padding: 2rem;
+      overflow-y: auto;
+      max-width: 1100px;
+      width: 100%;
+    }
+    .doc-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2rem;
+    }
+    .doc-card h1 { font-size: 1.65rem; margin-bottom: 1rem; color: var(--accent); }
+    .doc-card h2 {
+      font-size: 1.2rem;
+      margin: 1.5rem 0 0.65rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .doc-card p, .doc-card li { margin-bottom: 0.5rem; }
+    .doc-card ul { padding-left: 1.35rem; margin-bottom: 1rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--code-bg); color: var(--accent); }
+    code {
+      background: var(--code-bg);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 0.88em;
+    }
+    a.wiki-link {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--accent);
+      cursor: pointer;
+    }
+    .slide-controls {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1.25rem;
+    }
+    .slide-mode .slide-controls { display: flex; }
+    .slide-mode aside { display: none; }
+    .slide-mode .layout { grid-template-columns: 1fr; justify-items: center; }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); max-height: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SD WebUI + ControlNet Wiki</h1>
+    <div class="mode-switch">
+      <button id="btnWiki" class="active" onclick="setMode('wiki')">知識庫模式</button>
+      <button id="btnSlide" onclick="setMode('slide')">簡報教學模式</button>
+    </div>
+  </header>
+
+  <div class="layout" id="appLayout">
+    <aside id="navList"></aside>
+    <main>
+      <div class="doc-card" id="viewer"></div>
+      <div class="slide-controls">
+        <button onclick="stepDoc(-1)">上一篇</button>
+        <span id="counter"></span>
+        <button onclick="stepDoc(1)">下一篇</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // 將各 .md 節點內容放入此陣列；若你有本地 .md 檔，可用下方 Python 腳本自動更新此處
+    const WIKI_DOCS = [
+      {
+        id: "01-checkpoint-lora",
+        title: "01. Checkpoint、LoRA 與 Prompt 權重",
+        md: `# Checkpoint、LoRA 權重與 Prompt 權重控制\n\n## 一句話定義\n決定畫面基底畫風、結構先驗與局部特徵注入強度的核心模型與提示詞調控層。\n\n## 解決什麼問題\n- 畫面風格混亂、角色五官或服裝特徵漂移，或畫風與 Prompt 語意衝突。\n- 單一 LoRA 權重過高導致畫面過曝、色彩死板、肢體扭曲或細節崩壞。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| Checkpoint 模型 | SD 1.5 / SDXL 等 | 決定底層畫風、構圖習慣與語意上限 | 混用不同基底會報錯或崩壞；先定主畫風 |\n| LoRA 權重 | -1.0 ~ 1.5（常見 0.5 ~ 0.9） | 控制 LoRA 特徵注入強度 | 超過 1.0 易失真；多 LoRA 並用常降至 0.4 ~ 0.7 |\n| Trigger Word | 模型指定詞彙 | 喚醒 LoRA 綁定的特定特徵 | 漏填會缺特徵；建議放 Prompt 前段 |\n| (word:X) | X > 1.0 增強，X < 1.0 削弱 | 調整詞彙注意力權重 | 過度堆疊高權重括號易產生雜訊與過曝 |\n\n## 相關節點\n- [[02-sampler-cfg-seed]]\n- [[03-controlnet-core]]\n- [[08-vram-performance]]`
+      },
+      {
+        id: "02-sampler-cfg-seed",
+        title: "02. 取樣器、步數、CFG 與 Seed",
+        md: `# 取樣器、步數、CFG 與隨機種子\n\n## 一句話定義\n控制去噪軌跡、提示詞貼合度與結果可重現性的基礎生成控制參數組。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| Sampling Method | Euler a、DPM++ 2M Karras、UniPC 等 | 決定去噪路徑與收斂特性 | 測構圖可用 Euler a；求穩定收斂用 DPM++ 2M Karras |\n| Sampling Steps | 15 ~ 50（常見 20 ~ 30） | 決定去噪迭代次數與細節精細度 | 過低易糊；超過 35 ~ 40 邊際效益遞減 |\n| CFG Scale | 1.0 ~ 30.0（常見 5.0 ~ 8.5） | 控制 Prompt 對畫面的約束力道 | 超過 10 易高對比與過飽和；搭 ControlNet 常設 5.0 ~ 7.5 |\n| Seed | 整數或 -1 | 鎖定初始雜訊起點以重現結果 | 調參時固定 Seed 才能做有效對照 |\n\n## 相關節點\n- [[01-checkpoint-lora]]\n- [[03-controlnet-core]]\n- [[07-inpaint-hires]]`
+      },
+      {
+        id: "03-controlnet-core",
+        title: "03. ControlNet 核心控制參數",
+        md: `# ControlNet 核心控制參數與執行模式\n\n## 一句話定義\n將外部結構、線條、深度或骨架條件注入擴散模型去噪過程的精準控制中樞。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| Enable | 開 / 關 | 啟用或停用 ControlNet 單元 | 排錯時逐一關閉定位干擾來源 |\n| Pixel Perfect | 開 / 關 | 自動對齊預處理器解析度與目標尺寸 | 建議開啟，減少邊緣錯位與細節流失 |\n| Allow Preview | 開 / 關 | 預覽抽取出的條件圖 | 出圖前先看預覽；條件圖糊或雜訊多先修輸入 |\n| Control Weight | 0.0 ~ 2.0（常見 0.5 ~ 1.0） | 控制條件圖拉扯畫面的強度 | 骨架/線稿常從 0.7 ~ 0.9 試起；過高易死板 |\n| Starting / Ending Control Step | 0.0 ~ 1.0 | 控制條件介入的起止進度比例 | Ending 設 0.6 ~ 0.85 有助於保留自然光影 |\n| Control Mode | Balanced / Prompt 優先 / ControlNet 優先 | 協調 Prompt 與 ControlNet 衝突 | 強調創意選 Prompt 優先；嚴格貼合選 ControlNet 優先 |\n| Resize Mode | Just Resize / Crop and Resize / Resize and Fill | 比例不同時的適配方式 | 怕裁切主體用 Resize and Fill |\n\n## 相關節點\n- [[04-preprocessors-line]]\n- [[05-preprocessors-space]]\n- [[06-openpose-dwpose]]`
+      },
+      {
+        id: "04-preprocessors-line",
+        title: "04. 線條與邊緣預處理器",
+        md: `# 線條與邊緣類預處理器\n\n## 一句話定義\n從輸入影像擷取邊緣、線稿、草圖或直線結構，用來鎖定輪廓與分鏡構圖的預處理器群組。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| canny + Low/High Threshold | 1 ~ 255（常見 50~100 / 150~200） | 偵測高對比邊緣，輪廓銳利 | 易抓出紋理雜訊；人臉慎用高權重 |\n| lineart / lineart_anime / lineart_coarse | 標準 / 動漫 / 粗線條 | 抽取線稿輪廓，適合上色或重繪 | 保留大結構改細節可用 lineart_coarse |\n| scribble / softedge | 草圖 / 柔和邊緣 | 保留較寬鬆輪廓與自然過渡 | 適合不想被硬邊框死的畫面 |\n| mlsd | 直線段偵測 | 擷取直線與幾何邊界 | 適合建築、室內裝潢與走廊場景 |\n\n## 相關節點\n- [[03-controlnet-core]]\n- [[05-preprocessors-space]]`
+      },
+      {
+        id: "05-preprocessors-space",
+        title: "05. 深度與法線預處理器",
+        md: `# 深度與法線類預處理器\n\n## 一句話定義\n透過估算畫面深度圖或表面法線圖來鎖定前後景層次與立體朝向的空間控制模組。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| depth_midas / depth_zoe / depth_anything | 依外掛版本 | 估算前後景深度層次 | 複雜景深可優先測試 depth_anything 或 depth_zoe |\n| normal_bae | 法線貼圖預處理器 | 抽取表面法線，強化立體起伏 | 有助維持形體立體感，但表面可能較平滑 |\n\n## 相關節點\n- [[03-controlnet-core]]\n- [[04-preprocessors-line]]\n- [[06-openpose-dwpose]]`
+      },
+      {
+        id: "06-openpose-dwpose",
+        title: "06. 姿態與骨架控制",
+        md: `# 姿態與骨架控制\n\n## 一句話定義\n擷取人體關節、手部與臉部關鍵點骨架，用來精準控制肢體動作與人物站位/朝向的模組。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| dw_openpose_full / openpose_full | 全身 + 手部 + 臉部 | 同時擷取肢體、手勢與臉部關鍵點 | 遮擋嚴重時關節可能誤判，需檢查預覽 |\n| openpose | 基礎人體骨架 | 僅擷取軀幹與四肢主關節 | 適合先鎖定大動作與走位 |\n| openpose_hand / openpose_face | 手部 / 臉部關鍵點 | 強化手勢或臉部特徵 | 畫面中人物太小時易漏點，建議先放大或局部修 |\n\n## 相關節點\n- [[03-controlnet-core]]\n- [[07-inpaint-hires]]`
+      },
+      {
+        id: "07-inpaint-hires",
+        title: "07. 局部重繪與 Hires.fix",
+        md: `# 局部重繪與高解析度修復\n\n## 一句話定義\n針對局部區域修改、高解析度放大與邊界融合的進階工作流（Inpaint 與 Hires.fix）。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| Mask Blur | 像素（常見 4 ~ 16） | 羽化遮罩邊緣，減少接縫 | 設為 0 容易出現明顯修補邊界 |\n| Inpaint Area | Whole picture / Only masked | 全圖上下文或僅遮罩區放大重算 | 修小細節常用 Only masked |\n| Only masked padding pixels | 像素（常見 32 ~ 128） | 帶入周圍像素參考邊界 | 設太小易導致修補處與周圍光影/結構脫節 |\n| Denoising strength | 0.0 ~ 1.0 | 控制重繪或放大改動幅度 | Hires.fix 常見 0.35 ~ 0.6；過高會改掉原構圖 |\n\n## 相關節點\n- [[02-sampler-cfg-seed]]\n- [[08-vram-performance]]`
+      },
+      {
+        id: "08-vram-performance",
+        title: "08. 低 VRAM 記憶體調度",
+        md: `# 低 VRAM 記憶體調度與效能參數\n\n## 一句話定義\n在有限顯示記憶體與系統記憶體下維持穩定推論、避免 OOM 與降低發熱/卡頓的工程調校策略。\n\n## 關鍵參數表\n| 參數 / 選項 | 數值 / 範圍 | 作用與影響 | 調校與避坑 |\n| :--- | :--- | :--- | :--- |\n| --medvram / --lowvram | 啟動旗標 | 動態卸載/調度模組以降低 VRAM 峰值 | --lowvram 會明顯增加推論時間 |\n| --xformers / --sdp-attention | 啟動旗標 | 降低注意力層記憶體峰值並提升速度 | 擇一穩定旗標使用，避免衝突並存 |\n| Batch size / Batch count | Batch size 常見 1 | 平行張數 vs 連續批次數 | 低 VRAM 建議 Batch size = 1，改調 Batch count |\n| 並行 ControlNet 數量 | 建議 1 ~ 2 組 | 每組皆增加模型與特徵記憶體佔用 | 避免同時開啟多組高解析 ControlNet |\n\n## 相關節點\n- [[01-checkpoint-lora]]\n- [[03-controlnet-core]]\n- [[07-inpaint-hires]]`
+      }
+    ];
+
+    let currentIdx = 0;
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderInline(text) {
+      let out = escapeHtml(text);
+      out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+      out = out.replace(/\[\[([^\]]+)\]\]/g, (_, target) => {
+        const cleanId = target.trim();
+        return `<a class="wiki-link" onclick="jumpTo('${cleanId}')">[[${cleanId}]]</a>`;
+      });
+      return out;
+    }
+
+    function markdownToHtml(md) {
+      const lines = md.split("\n");
+      let html = "";
+      let inUl = false;
+      let tableRows = [];
+
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        const headers = tableRows[0].split("|").slice(1, -1).map(s => s.trim());
+        const bodyRows = tableRows.slice(2);
+        html += "<table><thead><tr>" + headers.map(h => `<th>${renderInline(h)}</th>`).join("") + "</tr></thead><tbody>";
+        for (const r of bodyRows) {
+          const cells = r.split("|").slice(1, -1).map(s => s.trim());
+          if (!cells.length) continue;
+          html += "<tr>" + cells.map(c => `<td>${renderInline(c)}</td>`).join("") + "</tr>";
+        }
+        html += "</tbody></table>";
+        tableRows = [];
+      };
+
+      const flushUl = () => {
+        if (inUl) { html += "</ul>"; inUl = false; }
+      };
+
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        if (line.trim().startsWith("|")) {
+          flushUl();
+          tableRows.push(line.trim());
+          continue;
+        } else {
+          flushTable();
+        }
+
+        if (line.startsWith("# ")) {
+          flushUl();
+          html += `<h1>${renderInline(line.slice(2))}</h1>`;
+        } else if (line.startsWith("## ")) {
+          flushUl();
+          html += `<h2>${renderInline(line.slice(3))}</h2>`;
+        } else if (line.startsWith("- ")) {
+          if (!inUl) { html += "<ul>"; inUl = true; }
+          html += `<li>${renderInline(line.slice(2))}</li>`;
+        } else if (line.trim() === "") {
+          flushUl();
+        } else {
+          flushUl();
+          html += `<p>${renderInline(line)}</p>`;
+        }
+      }
+      flushTable();
+      flushUl();
+      return html;
+    }
+
+    function renderNav() {
+      const nav = document.getElementById("navList");
+      nav.innerHTML = WIKI_DOCS.map((doc, i) =>
+        `<button class="nav-item ${i === currentIdx ? "active" : ""}" onclick="selectDoc(${i})">${doc.title}</button>`
+      ).join("");
+    }
+
+    function selectDoc(idx) {
+      currentIdx = Math.max(0, Math.min(WIKI_DOCS.length - 1, idx));
+      document.getElementById("viewer").innerHTML = markdownToHtml(WIKI_DOCS[currentIdx].md);
+      document.getElementById("counter").textContent = `${currentIdx + 1} / ${WIKI_DOCS.length}`;
+      renderNav();
+    }
+
+    function jumpTo(id) {
+      const found = WIKI_DOCS.findIndex(d => d.id === id);
+      if (found !== -1) selectDoc(found);
+    }
+
+    function stepDoc(delta) {
+      selectDoc(currentIdx + delta);
+    }
+
+    function setMode(mode) {
+      const layout = document.getElementById("appLayout");
+      const btnWiki = document.getElementById("btnWiki");
+      const btnSlide = document.getElementById("btnSlide");
+      if (mode === "slide") {
+        layout.classList.add("slide-mode");
+        btnSlide.classList.add("active");
+        btnWiki.classList.remove("active");
+      } else {
+        layout.classList.remove("slide-mode");
+        btnWiki.classList.add("active");
+        btnSlide.classList.remove("active");
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") stepDoc(1);
+      if (e.key === "ArrowLeft") stepDoc(-1);
+    });
+
+    selectDoc(0);
+  </script>
+</body>
+</html>
